@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>像素风格转换器 - Pixel Art Converter</title>
+<style>
+/* ========== CSS 变量 & 全局 ========== */
+:root {
+  --bg: #f5f5f7;
+  --card-bg: rgba(255,255,255,0.72);
+  --orange: #FF6B35;
+  --orange-light: #FF8C42;
+  --orange-pale: #FFF0E8;
+  --text: #2d2d2d;
+  --text-secondary: #6e6e73;
+  --border: rgba(0,0,0,0.06);
+  --shadow: 0 8px 32px rgba(0,0,0,0.07);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,0.10);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+/* 背景装饰 */
+body::before {
+  content: '';
+  position: fixed;
+  top: -200px; right: -200px;
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(255,107,53,0.10) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+body::after {
+  content: '';
+  position: fixed;
+  bottom: -150px; left: -150px;
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(255,140,66,0.08) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ========== 顶部导航栏 ========== */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(245,245,247,0.78);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  display: flex; align-items: center;
+  height: 56px;
+  gap: 12px;
+}
+.header-logo {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--orange), var(--orange-light));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 18px;
+  flex-shrink: 0;
+}
+.header h1 {
+  font-size: 17px; font-weight: 600;
+  background: linear-gradient(135deg, var(--orange), #E85D2C);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header-sub {
+  font-size: 12px; color: var(--text-secondary);
+  margin-left: auto;
+}
+
+/* ========== 主布局 ========== */
+.main-container {
+  display: flex;
+  flex: 1;
+  gap: 20px;
+  padding: 20px 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+/* ========== 左侧面板 ========== */
+.panel-left {
+  width: 220px; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+/* ========== 卡片通用 ========== */
+.card {
+  background: var(--card-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px;
+  transition: var(--transition);
+}
+.card:hover { box-shadow: var(--shadow-lg); }
+.card-title {
+  font-size: 13px; font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 14px;
+  display: flex; align-items: center; gap: 6px;
+}
+.card-title::before {
+  content: '';
+  width: 3px; height: 14px;
+  background: linear-gradient(180deg, var(--orange), var(--orange-light));
+  border-radius: 2px;
+}
+
+/* 上传区域 */
+.upload-zone {
+  border: 2px dashed rgba(255,107,53,0.3);
+  border-radius: var(--radius-sm);
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition);
+  background: rgba(255,107,53,0.03);
+}
+.upload-zone:hover {
+  border-color: var(--orange);
+  background: rgba(255,107,53,0.06);
+}
+.upload-zone.drag-over {
+  border-color: var(--orange);
+  background: rgba(255,107,53,0.10);
+}
+.upload-icon {
+  font-size: 36px;
+  margin-bottom: 8px;
+  display: block;
+}
+.upload-text {
+  font-size: 13px; color: var(--text-secondary);
+  line-height: 1.5;
+}
+.upload-text strong { color: var(--orange); }
+
+.original-preview {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #e8e8ed;
+  min-height: 120px;
+  display: flex; align-items: center; justify-content: center;
+}
+.original-preview img {
+  width: 100%; height: auto; display: block;
+  object-fit: contain;
+  max-height: 200px;
+}
+.original-preview .placeholder {
+  font-size: 13px; color: #aaa;
+  padding: 30px; text-align: center;
+}
+
+/* ========== 中央画布区 ========== */
+.panel-center {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.canvas-card {
+  flex: 1;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  position: relative;
+  min-height: 420px;
+}
+.canvas-card canvas {
+  max-width: 100%; max-height: 100%;
+  image-rendering: pixelated;
+}
+.canvas-placeholder {
+  color: #bbb; font-size: 15px; text-align: center;
+  pointer-events: none;
+}
+.canvas-placeholder .icon { font-size: 56px; display: block; margin-bottom: 12px; }
+
+.view-tabs {
+  display: flex; gap: 6px;
+}
+.view-tab {
+  flex: 1;
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: rgba(255,255,255,0.6);
+  font-size: 13px; cursor: pointer;
+  text-align: center;
+  transition: var(--transition);
+  color: var(--text-secondary);
+  backdrop-filter: blur(10px);
+}
+.view-tab.active {
+  background: linear-gradient(135deg, var(--orange), var(--orange-light));
+  color: #fff; border-color: transparent;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(255,107,53,0.3);
+}
+
+/* ========== 右侧控件面板 ========== */
+.panel-right {
+  width: 260px; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 16px;
+  overflow-y: auto; max-height: calc(100vh - 120px);
+}
+.panel-right::-webkit-scrollbar { width: 4px; }
+.panel-right::-webkit-scrollbar-thumb {
+  background: rgba(255,107,53,0.2); border-radius: 2px;
+}
+
+/* 控件组 */
+.control-group { margin-bottom: 2px; }
+.control-label {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; font-weight: 500;
+  margin-bottom: 6px; color: var(--text);
+}
+.control-value {
+  font-size: 12px; color: var(--orange);
+  background: var(--orange-pale);
+  padding: 2px 8px; border-radius: 10px;
+  font-weight: 600;
+}
+
+/* 滑块样式 */
+input[type="range"] {
+  -webkit-appearance: none;
+  width: 100%; height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ffd4c2, var(--orange));
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--orange);
+  box-shadow: 0 2px 8px rgba(255,107,53,0.25);
+  cursor: pointer;
+  transition: var(--transition);
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  box-shadow: 0 4px 14px rgba(255,107,53,0.35);
+}
+
+/* 下拉选择 */
+select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  background: rgba(255,255,255,0.7);
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+  transition: var(--transition);
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%23FF6B35'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+select:focus { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(255,107,53,0.1); }
+
+/* ========== 底部操作栏 ========== */
+.action-bar {
+  display: flex; gap: 10px; padding: 0 4px;
+}
+.btn {
+  flex: 1;
+  padding: 11px 20px;
+  border: none; border-radius: 22px;
+  font-size: 14px; font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--orange), var(--orange-light));
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(255,107,53,0.3);
+}
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(255,107,53,0.4);
+}
+.btn-secondary {
+  background: rgba(255,255,255,0.7);
+  color: var(--text);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+.btn-secondary:hover {
+  background: rgba(255,255,255,0.9);
+}
+.btn:active { transform: scale(0.97); }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+  background: rgba(45,45,45,0.88);
+  backdrop-filter: blur(10px);
+  color: #fff; padding: 10px 22px;
+  border-radius: 20px; font-size: 13px;
+  z-index: 999;
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 1.7s forwards;
+  pointer-events: none;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
+
+/* ========== 响应式 ========== */
+@media (max-width: 1100px) {
+  .main-container { flex-direction: column; padding: 12px; gap: 12px; }
+  .panel-left { width: 100%; flex-direction: row; flex-wrap: wrap; }
+  .panel-left .card { flex: 1; min-width: 180px; }
+  .panel-right { width: 100%; flex-direction: row; flex-wrap: wrap; max-height: none; }
+  .panel-right .card { flex: 1; min-width: 220px; }
+  .canvas-card { min-height: 300px; }
+}
+@media (max-width: 600px) {
+  .header h1 { font-size: 14px; }
+  .panel-left, .panel-right { flex-direction: column; }
+  .action-bar { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部导航 ===== -->
+<header class="header">
+  <div class="header-logo">🎨</div>
+  <h1>像素风格转换器</h1>
+  <span class="header-sub">图片 → 线稿 → 像素艺术</span>
+</header>
+
+<!-- ===== 主体 ===== -->
+<div class="main-container">
+
+  <!-- 左侧：上传 + 原图预览 -->
+  <aside class="panel-left">
+    <div class="card">
+      <div class="card-title">📷 图片上传</div>
+      <div class="upload-zone" id="uploadZone">
+        <span class="upload-icon">🖼️</span>
+        <div class="upload-text">拖拽图片到此处<br>或 <strong>点击选择文件</strong></div>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🖼️ 原始图片</div>
+      <div class="original-preview" id="originalPreview">
+        <div class="placeholder">尚未上传图片</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 中央：画布 -->
+  <main class="panel-center">
+    <div class="view-tabs">
+      <button class="view-tab active" data-view="lineart">✏️ 线稿模式</button>
+      <button class="view-tab" data-view="pixel">🎮 像素模式</button>
+      <button class="view-tab" data-view="overlay">🔲 叠加模式</button>
+    </div>
+    <div class="canvas-card" id="canvasCard">
+      <canvas id="mainCanvas"></canvas>
+      <div class="canvas-placeholder" id="canvasPlaceholder">
+        <span class="icon">📐</span>
+        上传图片开始创作
+      </div>
+    </div>
+  </main>
+
+  <!-- 右侧：控件 -->
+  <aside class="panel-right" id="panelRight">
+    <div class="card">
+      <div class="card-title">🎛️ 线稿参数</div>
+      <div class="control-group">
+        <label class="control-label"><span>粗糙度</span><span class="control-value" id="valRoughness">80</span></label>
+        <input type="range" id="roughness" min="10" max="200" value="80" step="1">
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>边缘强度</span><span class="control-value" id="valEdgeStrength">1.0</span></label>
+        <input type="range" id="edgeStrength" min="0.5" max="3.0" value="1.0" step="0.1">
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>线条粗细</span><span class="control-value" id="valLineWidth">1</span></label>
+        <input type="range" id="lineWidth" min="0" max="6" value="1" step="1">
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>模糊预处理</span><span class="control-value" id="valBlur">0</span></label>
+        <input type="range" id="blur" min="0" max="10" value="0" step="0.5">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">👾 像素参数</div>
+      <div class="control-group">
+        <label class="control-label"><span>像素格大小</span><span class="control-value" id="valPixelSize">12</span></label>
+        <input type="range" id="pixelSize" min="2" max="40" value="12" step="1">
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>像素形状</span></label>
+        <select id="pixelShape">
+          <option value="square">■ 方形</option>
+          <option value="circle">● 圆形</option>
+          <option value="diamond">◆ 菱形</option>
+          <option value="triangle">▲ 三角形</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>调色板</span></label>
+        <select id="palette">
+          <option value="original">🎨 原色</option>
+          <option value="bw">⬛ 黑白</option>
+          <option value="gameboy">🟢 GameBoy</option>
+          <option value="warm">🟠 橙暖色调</option>
+          <option value="cool">🔵 冷色调</option>
+          <option value="pastel">🌸 马卡龙</option>
+          <option value="retro">🕹️ 复古8位</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>颜色数量</span><span class="control-value" id="valColorCount">16</span></label>
+        <input type="range" id="colorCount" min="2" max="64" value="16" step="1">
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>亮度</span><span class="control-value" id="valBrightness">0</span></label>
+        <input type="range" id="brightness" min="-50" max="50" value="0" step="1">
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>对比度</span><span class="control-value" id="valContrast">0</span></label>
+        <input type="range" id="contrast" min="-50" max="50" value="0" step="1">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🎨 高级选项</div>
+      <div class="control-group">
+        <label class="control-label"><span>边缘叠加透明度</span><span class="control-value" id="valOverlayAlpha">0.5</span></label>
+        <input type="range" id="overlayAlpha" min="0" max="1" value="0.5" step="0.05">
+      </div>
+      <div class="control-group">
+        <label class="control-label"><span>背景颜色</span></label>
+        <select id="bgColor">
+          <option value="white">⬜ 白色</option>
+          <option value="transparent">🔲 透明</option>
+          <option value="black">⬛ 黑色</option>
+          <option value="cream">🍦 米色</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 操作按钮 -->
+    <div class="action-bar">
+      <button class="btn btn-primary" id="btnExport">💾 导出 PNG</button>
+      <button class="btn btn-secondary" id="btnReset">🔄 重置</button>
+      <button class="btn btn-secondary" id="btnUndo">↩ 撤销</button>
+    </div>
+  </aside>
+</div>
+
+<!-- 隐藏 Canvas 用于图像处理 -->
+<canvas id="hiddenCanvas" style="display:none;"></canvas>
+
+<script>
+// ======================== 主程序 ========================
+(function() {
+  'use strict';
+
+  // ----- DOM 引用 -----
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+
+  const uploadZone = $('#uploadZone');
+  const fileInput = $('#fileInput');
+  const originalPreview = $('#originalPreview');
+  const mainCanvas = $('#mainCanvas');
+  const hiddenCanvas = $('#hiddenCanvas');
+  const canvasCard = $('#canvasCard');
+  const canvasPlaceholder = $('#canvasPlaceholder');
+  const mainCtx = mainCanvas.getContext('2d');
+  const hiddenCtx = hiddenCanvas.getContext('2d');
+
+  // ----- 状态 -----
+  let originalImage = null;          // 原始图片 Image 对象
+  let lineArtData = null;           // 线稿 ImageData
+  let pixelArtData = null;          // 像素化 ImageData
+  let currentView = 'lineart';      // 'lineart' | 'pixel' | 'overlay'
+  let history = [];                 // 撤销历史（存画布 dataURL）
+  const MAX_HISTORY = 20;
+
+  // ----- 参数默认值 -----
+  const params = {
+    roughness: 80,
+    edgeStrength: 1.0,
+    lineWidth: 1,
+    blur: 0,
+    pixelSize: 12,
+    pixelShape: 'square',
+    palette: 'original',
+    colorCount: 16,
+    brightness: 0,
+    contrast: 0,
+    overlayAlpha: 0.5,
+    bgColor: 'white',
+  };
+
+  // ======================== 工具函数 ========================
+
+  /** 防抖 */
+  function debounce(fn, delay) {
+    let timer;
+    return function(...args) {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn.apply(this, args), delay);
+    };
+  }
+
+  /** 显示 Toast */
+  function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2000);
+  }
+
+  /** 限制值在范围内 */
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+  /** 将 Image 绘制到指定 canvas 并缩放至合适大小 */
+  function fitImageToCanvas(img, canvas, maxDim = 800) {
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    const ratio = Math.min(maxDim / w, maxDim / h, 2); // 最大 2x 放大
+    w = Math.round(w * ratio);
+    h = Math.round(h * ratio);
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return { width: w, height: h };
+  }
+
+  // ======================== 图像处理核心 ========================
+
+  /** 获取像素数据 */
+  function getPixel(data, x, y, w) {
+    const i = (y * w + x) * 4;
+    return { r: data[i], g: data[i+1], b: data[i+2], a: data[i+3] };
+  }
+
+  /** 设置像素数据 */
+  function setPixel(data, x, y, w, r, g, b, a) {
+    const i = (y * w + x) * 4;
+    data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = a;
+  }
+
+  /** 转灰度 */
+  function toGray(r, g, b) {
+    return 0.299 * r + 0.587 * g + 0.114 * b;
+  }
+
+  /** 高斯模糊 (3x3 近似) */
+  function gaussianBlur(imageData, iterations) {
+    if (iterations <= 0) return imageData;
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = new Uint8ClampedArray(src);
+
+    for (let iter = 0; iter < Math.round(iterations * 2); iter++) {
+      const kernel = [1, 2, 1, 2, 4, 2, 1, 2, 1];
+      const kSum = 16;
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          let r = 0, g = 0, b = 0;
+          for (let ky = -1; ky <= 1; ky++) {
+            for (let kx = -1; kx <= 1; kx++) {
+              const ki = (ky + 1) * 3 + (kx + 1);
+              const si = ((y + ky) * w + (x + kx)) * 4;
+              r += src[si] * kernel[ki];
+              g += src[si+1] * kernel[ki];
+              b += src[si+2] * kernel[ki];
+            }
+          }
+          const di = (y * w + x) * 4;
+          dst[di] = r / kSum;
+          dst[di+1] = g / kSum;
+          dst[di+2] = b / kSum;
+        }
+      }
+      src.set(dst);
+    }
+    return new ImageData(dst, w, h);
+  }
+
+  /** Sobel 边缘检测 → 线稿 */
+  function sobelEdgeDetection(imageData, threshold, strength) {
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = imageData.data;
+    const out = new Uint8ClampedArray(w * h * 4);
+    const maxVal = 255;
+
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        // 获取 3x3 邻域灰度
+        const tl = toGray(src[((y-1)*w+(x-1))*4], src[((y-1)*w+(x-1))*4+1], src[((y-1)*w+(x-1))*4+2]);
+        const tc = toGray(src[((y-1)*w+x)*4], src[((y-1)*w+x)*4+1], src[((y-1)*w+x)*4+2]);
+        const tr = toGray(src[((y-1)*w+(x+1))*4], src[((y-1)*w+(x+1))*4+1], src[((y-1)*w+(x+1))*4+2]);
+        const ml = toGray(src[(y*w+(x-1))*4], src[(y*w+(x-1))*4+1], src[(y*w+(x-1))*4+2]);
+        const mr = toGray(src[(y*w+(x+1))*4], src[(y*w+(x+1))*4+1], src[(y*w+(x+1))*4+2]);
+        const bl = toGray(src[((y+1)*w+(x-1))*4], src[((y+1)*w+(x-1))*4+1], src[((y+1)*w+(x-1))*4+2]);
+        const bc = toGray(src[((y+1)*w+x)*4], src[((y+1)*w+x)*4+1], src[((y+1)*w+x)*4+2]);
+        const br = toGray(src[((y+1)*w+(x+1))*4], src[((y+1)*w+(x+1))*4+1], src[((y+1)*w+(x+1))*4+2]);
+
+        // Sobel 核
+        const gx = (-tl + tr - 2*ml + 2*mr - bl + br) * strength;
+        const gy = (-tl - 2*tc - tr + bl + 2*bc + br) * strength;
+        const mag = Math.sqrt(gx * gx + gy * gy);
+
+        const val = mag > threshold ? 0 : 255; // 边缘=黑，背景=白
+        const idx = (y * w + x) * 4;
+        out[idx] = val;
+        out[idx+1] = val;
+        out[idx+2] = val;
+        out[idx+3] = 255;
+      }
+    }
+    // 边缘填充
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (x === 0 || x === w-1 || y === 0 || y === h-1) {
+          const idx = (y * w + x) * 4;
+          out[idx] = 255; out[idx+1] = 255; out[idx+2] = 255; out[idx+3] = 255;
+        }
+      }
+    }
+    return new ImageData(out, w, h);
+  }
+
+  /** 膨胀（加粗线条） */
+  function dilate(imageData, iterations) {
+    if (iterations <= 0) return imageData;
+    const w = imageData.width;
+    const h = imageData.height;
+    let src = new Uint8ClampedArray(imageData.data);
+
+    for (let iter = 0; iter < iterations; iter++) {
+      const dst = new Uint8ClampedArray(src);
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const idx = (y * w + x) * 4;
+          // 如果 3x3 邻域有黑色像素，当前像素变为黑色
+          let hasBlack = false;
+          for (let ky = -1; ky <= 1; ky++) {
+            for (let kx = -1; kx <= 1; kx++) {
+              const ni = ((y + ky) * w + (x + kx)) * 4;
+              if (src[ni] < 128) { hasBlack = true; break; }
+            }
+            if (hasBlack) break;
+          }
+          if (hasBlack) {
+            dst[idx] = 0; dst[idx+1] = 0; dst[idx+2] = 0;
+          }
+        }
+      }
+      src = dst;
+    }
+    return new ImageData(src, w, h);
+  }
+
+  /** 像素化处理 */
+  function pixelate(imageData, pixelSize, shape, paletteName, colorCount, overlayAlpha, lineArtID, bgColor) {
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = imageData.data;
+    const outCtx = hiddenCanvas.getContext('2d');
+    hiddenCanvas.width = w;
+    hiddenCanvas.height = h;
+    outCtx.clearRect(0, 0, w, h);
+
+    // 背景
+    const bgMap = { white: '#ffffff', transparent: 'rgba(0,0,0,0)', black: '#1a1a1a', cream: '#faf8f5' };
+    outCtx.fillStyle = bgMap[bgColor] || '#ffffff';
+    outCtx.fillRect(0, 0, w, h);
+
+    // 按像素格大小处理
+    const cols = Math.ceil(w / pixelSize);
+    const rows = Math.ceil(h / pixelSize);
+
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const sx = col * pixelSize;
+        const sy = row * pixelSize;
+        const sw = Math.min(pixelSize, w - sx);
+        const sh = Math.min(pixelSize, h - sy);
+
+        // 计算该格的平均颜色
+        let sumR = 0, sumG = 0, sumB = 0, count = 0;
+        for (let dy = 0; dy < sh; dy++) {
+          for (let dx = 0; dx < sw; dx++) {
+            const idx = ((sy + dy) * w + (sx + dx)) * 4;
+            sumR += src[idx];
+            sumG += src[idx+1];
+            sumB += src[idx+2];
+            count++;
+          }
+        }
+        let avgR = Math.round(sumR / count);
+        let avgG = Math.round(sumG / count);
+        let avgB = Math.round(sumB / count);
+
+        // 颜色量化
+        const q = 256 / colorCount;
+        avgR = Math.round(avgR / q) * q;
+        avgG = Math.round(avgG / q) * q;
+        avgB = Math.round(avgB / q) * q;
+
+        // 调色板映射
+        const mapped = applyPalette(avgR, avgG, avgB, paletteName);
+        avgR = mapped.r; avgG = mapped.g; avgB = mapped.b;
+
+        // 绘制像素格形状
+        outCtx.fillStyle = `rgb(${avgR},${avgG},${avgB})`;
+        renderPixelShape(outCtx, sx, sy, sw, sh, shape);
+      }
+    }
+
+    // 叠加线稿
+    if (lineArtID && overlayAlpha > 0) {
+      outCtx.globalAlpha = overlayAlpha;
+      // 创建临时 canvas 绘制线稿
+      const tmpCanvas = document.createElement('canvas');
+      tmpCanvas.width = w; tmpCanvas.height = h;
+      const tmpCtx = tmpCanvas.getContext('2d');
+      tmpCtx.putImageData(lineArtID, 0, 0);
+      // 将白色变为透明
+      const tmpData = tmpCtx.getImageData(0, 0, w, h);
+      for (let i = 0; i < tmpData.data.length; i += 4) {
+        if (tmpData.data[i] > 200) {
+          tmpData.data[i+3] = 0; // 白色透明
+        } else {
+          tmpData.data[i] = 30; tmpData.data[i+1] = 30; tmpData.data[i+2] = 30;
+        }
+      }
+      tmpCtx.putImageData(tmpData, 0, 0);
+      outCtx.drawImage(tmpCanvas, 0, 0);
+      outCtx.globalAlpha = 1;
+    }
+
+    return outCtx.getImageData(0, 0, w, h);
+  }
+
+  /** 渲染单个像素形状 */
+  function renderPixelShape(ctx, x, y, w, h, shape) {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const r = Math.min(w, h) / 2;
+
+    switch (shape) {
+      case 'square':
+        ctx.fillRect(x, y, w, h);
+        break;
+      case 'circle':
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 'diamond':
+        ctx.beginPath();
+        ctx.moveTo(cx, y);
+        ctx.lineTo(x + w, cy);
+        ctx.lineTo(cx, y + h);
+        ctx.lineTo(x, cy);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      case 'triangle':
+        ctx.beginPath();
+        ctx.moveTo(cx, y + r * 0.15);
+        ctx.lineTo(x + w - r * 0.1, y + h - r * 0.1);
+        ctx.lineTo(x + r * 0.1, y + h - r * 0.1);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      default:
+        ctx.fillRect(x, y, w, h);
+    }
+  }
+
+  /** 调色板映射 */
+  function applyPalette(r, g, b, paletteName) {
+    const gray = toGray(r, g, b);
+
+    const palettes = {
+      original: null, // 不做映射
+
+      bw: [
+        [0,0,0], [40,40,40], [90,90,90], [150,150,150],
+        [210,210,210], [240,240,240], [255,255,255]
+      ],
+
+      gameboy: [
+        [15, 56, 15], [48, 98, 48], [139, 172, 15], [155, 188, 15]
+      ],
+
+      warm: [
+        [45, 25, 15], [90, 50, 30], [140, 80, 45], [200, 120, 60],
+        [230, 160, 100], [245, 210, 160], [255, 240, 220], [255, 250, 245]
+      ],
+
+      cool: [
+        [15, 30, 60], [30, 60, 110], [50, 90, 160], [80, 130, 200],
+        [130, 170, 225], [180, 210, 240], [220, 235, 250], [245, 250, 255]
+      ],
+
+      pastel: [
+        [244, 194, 194], [255, 224, 189], [255, 255, 186],
+        [195, 230, 195], [186, 225, 255], [210, 195, 230],
+        [255, 200, 220], [230, 210, 190]
+      ],
+
+      retro: [
+        [0, 0, 0], [255, 255, 255], [136, 0, 0], [0, 136, 0],
+        [0, 0, 136], [136, 136, 0], [136, 0, 136], [0, 136, 136],
+        [170, 170, 170], [255, 136, 0], [255, 0, 136], [136, 255, 0]
+      ],
+    };
+
+    const palette = palettes[paletteName];
+    if (!palette) return { r, g, b };
+
+    // 找最近的颜色
+    let minDist = Infinity;
+    let best = palette[0];
+    for (const [pr, pg, pb] of palette) {
+      const dr = r - pr, dg = g - pg, db = b - pb;
+      const dist = dr * dr + dg * dg + db * db;
+      if (dist < minDist) { minDist = dist; best = [pr, pg, pb]; }
+    }
+    return { r: best[0], g: best[1], b: best[2] };
+  }
+
+  /** 亮度和对比度调整 */
+  function adjustBrightnessContrast(imageData, brightness, contrast) {
+    if (brightness === 0 && contrast === 0) return imageData;
+    const data = imageData.data;
+    const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = clamp(factor * (data[i] - 128) + 128 + brightness, 0, 255);
+      data[i+1] = clamp(factor * (data[i+1] - 128) + 128 + brightness, 0, 255);
+      data[i+2] = clamp(factor * (data[i+2] - 128) + 128 + brightness, 0, 255);
+    }
+    return imageData;
+  }
+
+  // ======================== 管线执行 ========================
+
+  function saveHistory() {
+    if (mainCanvas.width > 0) {
+      history.push(mainCanvas.toDataURL());
+      if (history.length > MAX_HISTORY) history.shift();
+    }
+  }
+
+  function undo() {
+    if (history.length === 0) { showToast('没有可撤销的步骤'); return; }
+    const dataUrl = history.pop();
+    const img = new Image();
+    img.onload = () => {
+      mainCanvas.width = img.width;
+      mainCanvas.height = img.height;
+      mainCtx.drawImage(img, 0, 0);
+    };
+    img.src = dataUrl;
+    showToast('已撤销');
+  }
+
+  function processImage() {
+    if (!originalImage) return;
+
+    // 1. 将原图画到隐藏 canvas
+    const { width: w, height: h } = fitImageToCanvas(originalImage, hiddenCanvas);
+    let imageData = hiddenCtx.getImageData(0, 0, w, h);
+
+    // 2. 高斯模糊预处理
+    if (params.blur > 0) {
+      imageData = gaussianBlur(imageData, params.blur);
+    }
+
+    // 3. 亮度/对比度
+    imageData = adjustBrightnessContrast(imageData, params.brightness, params.contrast);
+
+    // 4. 保留调整后的彩色图用于像素化
+    const colorImageData = new ImageData(
+      new Uint8ClampedArray(imageData.data), w, h
+    );
+
+    // 5. Sobel 边缘检测
+    let edges = sobelEdgeDetection(imageData, params.roughness, params.edgeStrength);
+
+    // 6. 膨胀（线条加粗）
+    edges = dilate(edges, params.lineWidth);
+
+    lineArtData = edges;
+
+    // 7. 根据当前视图渲染
+    if (currentView === 'lineart') {
+      renderLineArt(edges);
+    } else if (currentView === 'pixel') {
+      pixelArtData = pixelate(
+        colorImageData, params.pixelSize, params.pixelShape,
+        params.palette, params.colorCount, 0,
+        null, params.bgColor
+      );
+      renderToMain(pixelArtData);
+    } else if (currentView === 'overlay') {
+      pixelArtData = pixelate(
+        colorImageData, params.pixelSize, params.pixelShape,
+        params.palette, params.colorCount, params.overlayAlpha,
+        edges, params.bgColor
+      );
+      renderToMain(pixelArtData);
+    }
+
+    canvasPlaceholder.style.display = 'none';
+  }
+
+  function renderLineArt(imageData) {
+    mainCanvas.width = imageData.width;
+    mainCanvas.height = imageData.height;
+    mainCtx.putImageData(imageData, 0, 0);
+    mainCanvas.style.imageRendering = 'auto';
+  }
+
+  function renderToMain(imageData) {
+    mainCanvas.width = imageData.width;
+    mainCanvas.height = imageData.height;
+    mainCtx.putImageData(imageData, 0, 0);
+    // 像素模式下用 nearest-neighbor 缩放
+    mainCanvas.style.imageRendering = (currentView === 'lineart') ? 'auto' : 'pixelated';
+  }
+
+  const debouncedProcess = debounce(processImage, 80);
+
+  // ======================== 事件绑定 ========================
+
+  // 上传区域
+  uploadZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) loadImage(file);
+  });
+
+  // 拖拽上传
+  uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadImage(file);
+  });
+
+  // 全局拖拽
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.target === uploadZone || uploadZone.contains(e.target)) return;
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadImage(file);
+  });
+
+  function loadImage(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        originalImage = img;
+        history = [];
+        // 显示原图预览
+        originalPreview.innerHTML = '';
+        const previewImg = document.createElement('img');
+        previewImg.src = e.target.result;
+        originalPreview.appendChild(previewImg);
+        // 处理
+        processImage();
+        showToast('图片已加载 ✅');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // 视图切换
+  $$('.view-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      $$('.view-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      saveHistory();
+      currentView = tab.dataset.view;
+      processImage();
+    });
+  });
+
+  // 控件绑定
+  const controlMap = {
+    roughness: 'roughness',
+    edgeStrength: 'edgeStrength',
+    lineWidth: 'lineWidth',
+    blur: 'blur',
+    pixelSize: 'pixelSize',
+    pixelShape: 'pixelShape',
+    palette: 'palette',
+    colorCount: 'colorCount',
+    brightness: 'brightness',
+    contrast: 'contrast',
+    overlayAlpha: 'overlayAlpha',
+    bgColor: 'bgColor',
+  };
+
+  for (const [id, paramKey] of Object.entries(controlMap)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.addEventListener('input', () => {
+      const val = el.type === 'range' ? parseFloat(el.value) : el.value;
+      params[paramKey] = val;
+      // 更新显示值
+      const valEl = document.getElementById('val' + paramKey.charAt(0).toUpperCase() + paramKey.slice(1));
+      if (valEl) valEl.textContent = val;
+      debouncedProcess();
+    });
+    el.addEventListener('change', () => {
+      const val = el.type === 'range' ? parseFloat(el.value) : el.value;
+      params[paramKey] = val;
+      const valEl = document.getElementById('val' + paramKey.charAt(0).toUpperCase() + paramKey.slice(1));
+      if (valEl) valEl.textContent = val;
+      saveHistory();
+      processImage();
+    });
+  }
+
+  // 导出
+  $('#btnExport').addEventListener('click', () => {
+    if (!mainCanvas.width) { showToast('请先上传图片'); return; }
+    const link = document.createElement('a');
+    link.download = `pixel-art-${Date.now()}.png`;
+    link.href = mainCanvas.toDataURL('image/png');
+    link.click();
+    showToast('导出成功！💾');
+  });
+
+  // 重置
+  $('#btnReset').addEventListener('click', () => {
+    params.roughness = 80;
+    params.edgeStrength = 1.0;
+    params.lineWidth = 1;
+    params.blur = 0;
+    params.pixelSize = 12;
+    params.pixelShape = 'square';
+    params.palette = 'original';
+    params.colorCount = 16;
+    params.brightness = 0;
+    params.contrast = 0;
+    params.overlayAlpha = 0.5;
+    params.bgColor = 'white';
+    // 更新 UI
+    for (const [id, val] of Object.entries({
+      roughness: 80, edgeStrength: 1.0, lineWidth: 1, blur: 0,
+      pixelSize: 12, pixelShape: 'square', palette: 'original',
+      colorCount: 16, brightness: 0, contrast: 0, overlayAlpha: 0.5, bgColor: 'white'
+    })) {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    }
+    // 更新显示标签
+    $$('.control-value').forEach(el => {
+      const key = el.id.replace('val', '');
+      const lk = key.charAt(0).toLowerCase() + key.slice(1);
+      if (params[lk] !== undefined) el.textContent = params[lk];
+    });
+    history = [];
+    if (originalImage) { saveHistory(); processImage(); }
+    showToast('参数已重置 🔄');
+  });
+
+  // 撤销
+  $('#btnUndo').addEventListener('click', undo);
+
+  // 键盘快捷键
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+      e.preventDefault();
+      undo();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      $('#btnExport').click();
+    }
+  });
+
+  // 窗口大小调整
+  window.addEventListener('resize', debounce(() => {
+    if (originalImage) {
+      fitImageToCanvas(originalImage, hiddenCanvas);
+      processImage();
+    }
+  }, 300));
+
+  // ======================== 初始加载示例提示 ========================
+  console.log('🎨 像素风格转换器已就绪');
+  console.log('   - 拖拽图片或点击上传区域开始');
+  console.log('   - Ctrl+Z 撤销 | Ctrl+S 导出');
+  console.log('   - 三个视图模式：线稿 | 像素 | 叠加');
+
+})();
+</script>
+</body>
+</html>
